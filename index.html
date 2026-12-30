@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Best Rate</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Best Rate">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#0b6b57">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <form id="ask" class="hero">
+    <h1>Best Rate</h1>
+    <label for="amount">I have</label>
+    <div class="amount"><span aria-hidden="true">S$</span><input id="amount" type="number" inputmode="decimal" min="0.01" max="1000000" step="any" value="1000" aria-label="Amount in Singapore dollars"></div>
+    <label for="currency">I want</label>
+    <select id="currency"></select>
+  </form>
+
+  <main>
+    <section>
+      <h2>What you get</h2>
+      <p id="google" class="hint"></p>
+      <ol id="ranks" aria-live="polite"></ol>
+      <p id="note" class="hint warn" role="status" hidden></p>
+    </section>
+
+    <section>
+      <h2>YouTrip’s rate</h2>
+      <form id="ytForm">
+        <label id="ytLabel" for="yt"></label>
+        <div class="line"><input id="yt" type="number" inputmode="decimal" min="0.000001" step="any" required><button class="btn">Save</button></div>
+      </form>
+      <p id="ytWhen" class="hint"></p>
+      <p id="ytHelp" class="hint"></p>
+      <a id="mastercard" class="hint" target="_blank" rel="noopener" href="https://www.mastercard.com/us/en/personal/get-support/currency-exchange-rate-converter.html">Open Mastercard’s calculator</a>
+    </section>
+
+    <details id="link">
+      <summary>Google Sheet link</summary>
+      <form id="linkForm">
+        <label for="url">Web app URL from Apps Script. It’s kept on this phone only.</label>
+        <div class="line"><input id="url" type="url" required pattern="https://script\.google\.com/macros/s/[\w\-]+/exec" title="It starts with https://script.google.com/macros/s/ and ends in /exec"><button class="btn">Save</button></div>
+      </form>
+    </details>
+
+    <p class="hint">Google’s rate can be about 20 minutes old. Revolut is for the Standard plan, and counts only this exchange towards the S$5,000 monthly limit. Wise is for sending to a bank account, so paying by Wise card can cost a different amount.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
