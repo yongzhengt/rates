@@ -42,16 +42,37 @@ async function askWise(currency, amount) {
   return { wise: quote ? { gets: quote.receivedAmount, fee: quote.fee } : null, wiseMid: quote?.rate };
 }
 
-// YouTrip has no public rate, so its last typed rate is moved by as much as the market has moved since.
 function youtrip(currency, amount) {
+  const farOff = rate => now.google && Math.abs(rate / now.google - 1) > 0.05;
+  if (MASTERCARD.has(currency)) {
+    const { mastercard } = now;
+    if (!mastercard) return { sub: mastercard === null ? 'No rate available' : 'Checking…' };
+    if (farOff(mastercard.rate)) return { sub: 'Mastercard’s rate looks wrong today' };
+    const day = new Date(mastercard.date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+    return { gets: mastercard.rate * amount, sub: `Mastercard’s rate of ${day}` };
+  }
+  // YouTrip doesn't publish its own rates, so the last typed one is moved by as much as the market has moved since.
   const saved = store.get('fx.youtrip', {})[currency];
   if (!saved) return { sub: 'Type its rate below' };
   const source = MARKET.find(k => saved[k] && now[k]); // never compare one source then with the other now
-  const rate = (MASTERCARD.has(currency) ? 1e6 / saved.typed : saved.typed) * (source ? now[source] / saved[source] : 1);
-  if (now.google && Math.abs(rate / now.google - 1) > 0.05) return { sub: 'The rate you typed is far from Google’s. Check it below.' };
+  const rate = saved.typed * (source ? now[source] / saved[source] : 1);
+  if (farOff(rate)) return { sub: 'The rate you typed is far from Google’s. Check it below.' };
   const age = Date.now() - saved.at;
-  const kind = MASTERCARD.has(currency) || (source && age > JUST_TYPED) ? 'Estimate,' : age > 864e5 ? 'Old rate' : 'Rate';
+  const kind = source && age > JUST_TYPED ? 'Estimate,' : age > 864e5 ? 'Old rate' : 'Rate';
   return { gets: rate * amount, sub: `${kind} typed ${time(saved.at)}` };
+}
+
+// Mastercard's own site refuses apps. This public project collects its daily rates; it's unofficial, so it can stop at any time.
+async function askMastercard(currency) {
+  let kept = store.get('fx.mastercard');
+  if (!(Date.now() - kept?.at < 3 * 3600e3)) { // 200 KB, and new only once a day
+    const { curDate, exchangeRateJson } = await getJson('https://raw.githubusercontent.com/cary17/daily-exchange-rates/data/latest/mastercard.json');
+    const rows = exchangeRateJson.filter(r => r.baseCur === 'SGD' && MASTERCARD.has(r.transCur));
+    kept = { at: Date.now(), date: curDate, inSgd: Object.fromEntries(rows.map(r => [r.transCur, r.rateData])) };
+    store.set('fx.mastercard', kept);
+  }
+  const inSgd = kept.inSgd[currency], current = Date.now() - Date.parse(kept.date) < 4 * 864e5;
+  return { mastercard: inSgd > 0 && current ? { rate: 1 / inSgd, date: kept.date } : null };
 }
 
 const MARKET = ['wiseMid', 'google']; // Wise first: it's live, and Google's yuan rate is sometimes off
@@ -81,6 +102,7 @@ function refresh() {
   const show = answers => { if (run === latest) { Object.assign(now, answers); noteMarket(currency); render(); } };
   askSheet(currency, amount).then(show, () => show({ google: null, revolut: null, sheetDown: true }));
   askWise(currency, amount).then(show, () => show({ wise: null }));
+  if (MASTERCARD.has(currency)) askMastercard(currency).then(show, () => show({ mastercard: null }));
 }
 
 function render() {
@@ -94,7 +116,7 @@ function render() {
   const quoted = (name, q) => ({ name, gets: q?.gets, sub: q ? (q.fee ? `After a ${percent(q.fee / amount)} fee` : 'No fee') : q === null ? 'No quote available' : 'Checking…' });
   const rows = [{ name: 'YouTrip', ...youtrip(currency, amount) }, quoted('Revolut', now.revolut), quoted('Wise', now.wise)]
     .sort((a, b) => (b.gets ?? -1) - (a.gets ?? -1));
-  const done = now.revolut !== undefined && now.wise !== undefined;
+  const done = now.revolut !== undefined && now.wise !== undefined && (now.mastercard !== undefined || !MASTERCARD.has(currency));
   $('ranks').replaceChildren(...rows.map((row, i) => {
     const li = document.createElement('li');
     const best = done && i === 0 && row.gets;
@@ -120,14 +142,13 @@ function gap(diff) {
 
 function renderYoutrip() {
   const currency = $('currency').value, saved = store.get('fx.youtrip', {})[currency], viaMastercard = MASTERCARD.has(currency);
-  $('ytLabel').textContent = viaMastercard ? `1,000,000 ${currency} in S$` : `S$1 in ${currency}`;
+  $('ytForm').hidden = $('ytWhen').hidden = viaMastercard;
+  $('ytLabel').textContent = `S$1 in ${currency}`;
   $('yt').value = saved?.typed ?? '';
   $('ytWhen').textContent = saved ? `Last updated ${time(saved.at)}` : 'Not typed in yet';
   $('ytHelp').textContent = viaMastercard
-    ? `YouTrip charges ${currency} at Mastercard’s rate. In the calculator, enter 1,000,000 ${currency}, choose SGD as your card currency and set the bank fee to 0. The final rate is set when the payment settles.`
-    : 'Copy it from the exchange screen in the YouTrip app.';
-  $('ytHelp').textContent += ' After that, the app moves it with the market. Type it again before a big exchange, because YouTrip’s margin can change.';
-  $('mastercard').hidden = !viaMastercard;
+    ? `You can’t exchange ${currency} in the YouTrip app. It converts at Mastercard’s rate when you pay, so this uses Mastercard’s newest daily rate. The final rate is set when the payment settles, so it can differ a little.`
+    : 'Copy it from the exchange screen in the YouTrip app. After that, the app moves it with the market. Type it again before a big exchange, because YouTrip’s margin can change.';
 }
 
 /* ───────────────────────── start ───────────────────────── */

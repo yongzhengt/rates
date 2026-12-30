@@ -48,8 +48,7 @@ section { margin: 0 0 34px; }
 .gap { white-space: nowrap; }
 .hint { margin: 6px 0; }
 .warn { padding: 10px 14px; border-radius: 14px; color: var(--ink); background: color-mix(in srgb, var(--warn) 24%, var(--plane)); }
-a.hint, summary { color: var(--accent); font-weight: 600; }
-a.hint { display: inline-block; padding: 6px 0; }
+summary { color: var(--accent); font-weight: 600; }
 
 main label { display: block; font-size: 14px; color: var(--ink2); margin: 0 0 6px; }
 .line { display: flex; gap: 8px; }
