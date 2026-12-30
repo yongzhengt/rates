@@ -17,17 +17,22 @@
 <body>
   <form id="ask" class="hero">
     <h1>Best Rate</h1>
-    <label for="amount">I have</label>
-    <div class="amount"><span aria-hidden="true">S$</span><input id="amount" type="number" inputmode="decimal" min="0.01" max="1000000" step="any" value="1000" aria-label="Amount in Singapore dollars"></div>
-    <label for="currency">I want</label>
+    <div id="mode" role="radiogroup" aria-label="What to compare">
+      <label><input type="radio" name="mode" checked>I have SGD</label>
+      <label><input type="radio" name="mode" id="price">I see a price</label>
+    </div>
+    <label id="amountLabel" for="amount"></label>
+    <div class="amount"><span id="symbol" aria-hidden="true"></span><input id="amount" type="number" inputmode="decimal" min="0.01" step="any" value="1000"></div>
+    <label id="currencyLabel" for="currency"></label>
     <select id="currency"></select>
   </form>
 
   <main>
     <section>
-      <h2>What you get</h2>
+      <h2 id="title"></h2>
       <p id="google" class="hint"></p>
       <ol id="ranks" aria-live="polite"></ol>
+      <p id="trend" class="hint" hidden></p>
       <p id="note" class="hint warn" role="status" hidden></p>
     </section>
 
@@ -49,7 +54,7 @@
       </form>
     </details>
 
-    <p class="hint">Google’s rate can be about 20 minutes old. Revolut is for the Standard plan, and counts only this exchange towards the S$5,000 monthly limit. Wise is for sending to a bank account, so paying by Wise card can cost a different amount.</p>
+    <p class="hint">Google’s rate can be about 20 minutes old. Revolut is for the Standard plan, and counts only this exchange towards the S$5,000 monthly limit. With “I have SGD”, Wise is for sending to a bank account. With “I see a price”, it’s for paying by Wise card, at its fees of 30 Dec 2026. The 30-day average uses central banks’ daily rates.</p>
   </main>
   <script src="app.js"></script>
 </body>
