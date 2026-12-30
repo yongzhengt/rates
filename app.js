@@ -11,7 +11,6 @@ const store = { // the money app shares this storage, so every key here starts w
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
 };
 const money = (n, currency) => n.toLocaleString('en-SG', { style: 'currency', currency });
-const plain = n => n.toLocaleString('en-SG', { maximumSignificantDigits: 7 });
 const percent = n => (n * 100).toFixed(2) + '%';
 
 /* ───────────────────────── the rates ───────────────────────── */
@@ -87,12 +86,9 @@ function refresh() {
 function render() {
   const { amount, currency, google, wiseMid, sheetDown } = now;
   const valid = $('amount').validity.valid && amount;
-  const off = google && wiseMid ? Math.abs(google / wiseMid - 1) : 0;
-  const googleOff = off > 0.005; // seen with yuan: compare with the market rate Wise uses instead
-  const base = googleOff ? wiseMid : google, baseName = googleOff ? 'market' : 'Google';
   $('ranks').hidden = !valid;
   $('google').textContent = !valid ? 'Enter an amount from S$0.01 to S$1,000,000.'
-    : base ? `${googleOff ? 'Market rate from Wise' : 'Google'}: ${money(base * amount, currency)} (S$1 = ${plain(base)} ${currency})`
+    : google ? `Google: ${money(google * amount, currency)} (S$1 = ${google.toLocaleString('en-SG', { maximumSignificantDigits: 7 })} ${currency})`
       : google === null ? 'Google’s rate isn’t available right now.' : 'Checking Google’s rate…';
 
   const quoted = (name, q) => ({ name, gets: q?.gets, sub: q ? (q.fee ? `After a ${percent(q.fee / amount)} fee` : 'No fee') : q === null ? 'No quote available' : 'Checking…' });
@@ -107,18 +103,19 @@ function render() {
     add('name', row.name + (best ? ' · Best' : ''));
     add('gets', row.gets ? money(row.gets, currency) : '–');
     add('sub', row.sub);
-    add('gap', row.gets && base ? gap(row.gets / (base * amount) - 1, baseName) : '');
+    add('gap', row.gets && google ? gap(row.gets / (google * amount) - 1) : '');
     return li;
   }));
 
+  const off = google && wiseMid ? Math.abs(google / wiseMid - 1) : 0;
   $('note').textContent = sheetDown ? 'Couldn’t reach your Google Sheet. Check your connection and the sheet link below.'
-    : googleOff ? `Google’s rate (S$1 = ${plain(google)} ${currency}) is ${percent(off)} away from the market, so this compares with the market rate Wise uses instead.` : '';
+    : off > 0.005 ? `Google’s ${currency} rate is ${percent(off)} away from the market rate Wise uses, so it may be wrong. The order above isn’t affected.` : '';
   $('note').hidden = !valid || !$('note').textContent;
 }
 
-function gap(diff, baseName) {
-  if (Math.abs(diff) < 0.00005) return `Same as ${baseName}`;
-  return `${percent(Math.abs(diff))} ${diff < 0 ? 'below' : 'above'} ${baseName}`;
+function gap(diff) {
+  if (Math.abs(diff) < 0.00005) return 'Same as Google';
+  return `${percent(Math.abs(diff))} ${diff < 0 ? 'below' : 'above'} Google`;
 }
 
 function renderYoutrip() {
