@@ -1,7 +1,7 @@
 'use strict';
 
-// Must match CURRENCIES in apps-script/Code.gs.
-const CURRENCIES = ['JPY', 'MYR', 'USD', 'THB', 'IDR', 'KRW', 'CNY', 'HKD', 'TWD', 'VND', 'PHP', 'INR', 'AUD', 'NZD', 'EUR', 'GBP', 'CHF', 'CAD'];
+// Must match CURRENCIES in apps-script/Code.gs. The app opens on the first one.
+const CURRENCIES = ['CNY', 'JPY', 'MYR', 'USD', 'THB', 'IDR', 'KRW', 'HKD', 'TWD', 'VND', 'PHP', 'INR', 'AUD', 'NZD', 'EUR', 'GBP', 'CHF', 'CAD'];
 // YouTrip can't hold these in its wallet, so it charges them at Mastercard's rate.
 const MASTERCARD = new Set(['IDR', 'KRW', 'CNY', 'TWD', 'VND', 'PHP', 'INR', 'CAD']);
 
