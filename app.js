@@ -42,13 +42,27 @@ async function askWise(currency, amount) {
   return { wise: quote ? { gets: quote.receivedAmount, fee: quote.fee } : null, wiseMid: quote?.rate };
 }
 
-function youtrip(currency, amount, google) {
+// YouTrip has no public rate, so its last typed rate is moved by as much as the market has moved since.
+function youtrip(currency, amount) {
   const saved = store.get('fx.youtrip', {})[currency];
   if (!saved) return { sub: 'Type its rate below' };
-  const rate = MASTERCARD.has(currency) ? 1e6 / saved.typed : saved.typed;
-  if (google && Math.abs(rate / google - 1) > 0.05) return { sub: 'The rate you typed is far from Google’s. Check it below.' };
-  const old = Date.now() - saved.at > 864e5;
-  return { gets: rate * amount, sub: `${old ? 'Old rate' : MASTERCARD.has(currency) ? 'Estimate' : 'Rate'} typed ${time(saved.at)}` };
+  const source = MARKET.find(k => saved[k] && now[k]); // never compare one source then with the other now
+  const rate = (MASTERCARD.has(currency) ? 1e6 / saved.typed : saved.typed) * (source ? now[source] / saved[source] : 1);
+  if (now.google && Math.abs(rate / now.google - 1) > 0.05) return { sub: 'The rate you typed is far from Google’s. Check it below.' };
+  const age = Date.now() - saved.at;
+  const kind = MASTERCARD.has(currency) || (source && age > JUST_TYPED) ? 'Estimate,' : age > 864e5 ? 'Old rate' : 'Rate';
+  return { gets: rate * amount, sub: `${kind} typed ${time(saved.at)}` };
+}
+
+const MARKET = ['wiseMid', 'google']; // Wise first: it's live, and Google's yuan rate is sometimes off
+const JUST_TYPED = 5 * 60e3;
+
+// Keeps the market rate next to a YouTrip rate that was typed just now.
+function noteMarket(currency) {
+  const all = store.get('fx.youtrip', {}), saved = all[currency];
+  if (!saved || Date.now() - saved.at > JUST_TYPED) return;
+  for (const k of MARKET) saved[k] ??= now[k];
+  store.set('fx.youtrip', all);
 }
 
 const time = at => new Date(at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -64,7 +78,7 @@ function refresh() {
   now = { amount, currency };
   render();
   if (!$('amount').validity.valid || !amount) return;
-  const show = answers => { if (run === latest) { Object.assign(now, answers); render(); } };
+  const show = answers => { if (run === latest) { Object.assign(now, answers); noteMarket(currency); render(); } };
   askSheet(currency, amount).then(show, () => show({ google: null, revolut: null, sheetDown: true }));
   askWise(currency, amount).then(show, () => show({ wise: null }));
 }
@@ -78,7 +92,7 @@ function render() {
       : google === null ? 'Google’s rate isn’t available right now.' : 'Checking Google’s rate…';
 
   const quoted = (name, q) => ({ name, gets: q?.gets, sub: q ? (q.fee ? `After a ${percent(q.fee / amount)} fee` : 'No fee') : q === null ? 'No quote available' : 'Checking…' });
-  const rows = [{ name: 'YouTrip', ...youtrip(currency, amount, google) }, quoted('Revolut', now.revolut), quoted('Wise', now.wise)]
+  const rows = [{ name: 'YouTrip', ...youtrip(currency, amount) }, quoted('Revolut', now.revolut), quoted('Wise', now.wise)]
     .sort((a, b) => (b.gets ?? -1) - (a.gets ?? -1));
   const done = now.revolut !== undefined && now.wise !== undefined;
   $('ranks').replaceChildren(...rows.map((row, i) => {
@@ -112,6 +126,7 @@ function renderYoutrip() {
   $('ytHelp').textContent = viaMastercard
     ? `YouTrip charges ${currency} at Mastercard’s rate. In the calculator, enter 1,000,000 ${currency}, choose SGD as your card currency and set the bank fee to 0. The final rate is set when the payment settles.`
     : 'Copy it from the exchange screen in the YouTrip app.';
+  $('ytHelp').textContent += ' After that, the app moves it with the market. Type it again before a big exchange, because YouTrip’s margin can change.';
   $('mastercard').hidden = !viaMastercard;
 }
 
@@ -131,7 +146,7 @@ $('ytForm').addEventListener('submit', e => {
   store.set('fx.youtrip', { ...store.get('fx.youtrip', {}), [$('currency').value]: { typed: $('yt').valueAsNumber, at: Date.now() } });
   $('yt').blur();
   renderYoutrip();
-  render();
+  refresh(); // for the market rate at this moment
 });
 $('linkForm').addEventListener('submit', e => {
   e.preventDefault();
